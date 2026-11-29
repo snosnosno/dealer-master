@@ -609,6 +609,14 @@ details.weekfold[open] > summary { margin: 0 -10px 8px; border-bottom: 1px solid
 .pboard { padding: 6px 8px; border-radius: 10px; background: rgba(23,132,95,.22); border: 1px solid rgba(67,214,158,.25); }
 .pholes { margin: 4px 0 8px; }
 .pboard small { min-width: 34px; }   /* 다섯 장이 작은 폰에서도 한 줄에 */
+/* 1.9 「차분하게」 — 할 일 셋까지 · 보는 동안엔 판만 · 목표 한 줄 */
+.calls { flex-direction: column; }
+.callmore { order: 99; text-align: center; font-size: 11.5px; font-weight: 800; color: var(--ink-2); padding: 4px 8px; border-radius: 99px; background: var(--glass); border: 1px dashed rgba(255,255,255,.18); }
+body.watching #calls, body.watching .tlabel, body.watching .dbar, body.watching .bubble.amb, body.watching #ticker, body.watching .otag { display: none !important; }
+.wtasks { height: 34px; padding: 0 10px; border-radius: 10px; border: 1px solid var(--amber); background: rgba(242,179,61,.14); color: var(--amber-ink); font: inherit; font-size: 12px; font-weight: 800; cursor: pointer; white-space: nowrap; }
+.goalline { margin: 0 0 8px; font-size: 13px; color: var(--ink); line-height: 1.5; }
+.goalline b { color: var(--amber-ink); }
+.goalline small { color: var(--ink-3); }
 /* 1.8 — 📺 플레이 보기: 아래쪽 판 정보(창이 아니라 시간이 흐른다) */
 #watch { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(12px + env(safe-area-inset-bottom, 0px)); z-index: 11; width: min(560px, calc(100% - 32px)); }
 .watch { background: var(--glass); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border: 1px solid var(--glass-line); border-radius: 18px; padding: 10px 12px; box-shadow: 0 10px 30px rgba(0,0,0,.5); }

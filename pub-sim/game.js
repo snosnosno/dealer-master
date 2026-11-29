@@ -1479,6 +1479,7 @@ function moveTo(obj, from, to, dur, delay, done, arc) {
   FX.moves.push({ o: obj, a: from.clone(), b: to.clone(), dur: dur, delay: delay || 0, t: 0, done: done, arc: arc || 0 });
 }
 function floatText(pos, text, cls) {
+  while (FX.floats.length >= 4) { var o = FX.floats.shift(); if (o.el) o.el.remove(); }   // 1.9 — 한꺼번에 넷까지(오래된 것부터 지운다)
   FX.floats.push({ pos: pos.clone(), text: text, cls: cls || '', t0: now(), el: null });
 }
 function chipBurst(at, n) {
@@ -2079,7 +2080,8 @@ function startHand(t) {
     createCall(t, 'pos', { prev: prev, pos: pos, busted: t.bustedLast.slice(), snap: snapSeats(t) });
     return;
   }
-  if (chance(Math.min(0.85, (0.06 + miss * 0.4) * mixK))) {
+  var callsOpen = G.tasks.filter(function (k) { return k.kind === 'call'; }).length;   // 1.9 — 호출이 둘 이상 밀려 있으면 새 호출을 내지 않는다
+  if (callsOpen < 2 && chance(Math.min(0.85, (0.06 + miss * 0.4) * mixK))) {
     /* 믹스(팟 리밋) 테이블은 레이즈 금액 판정을 내지 않는다 — 원문 대조 전 */
     var types = isMix(t) ? ['btn', 'cnt', 'case', 'case', 'case'] : ['btn', 'cnt', 'under', 'case', 'case', 'case', 'case', 'case', 'spot', 'spot'];   // 케이스 판정 27건이 가장 많이 나온다 · 🔍 딜러 실수는 홀덤만(약 20%)
     var type = pick(types.filter(function (x) { return x === 'case' || x !== G.lastCall; }));   // 같은 종류 판정을 연달아 내지 않는다
@@ -2875,8 +2877,8 @@ function tickMood(dt) {
 function tickTalk() {
   G.customers.forEach(function (c) {
     if (!c.alive || G.simT < c.nextTalk || c.state === 'leaving') return;
-    c.nextTalk = G.simT + 18 + Math.random() * 30;
-    if (!G.talkOn || ambientCount() >= 3) return;
+    c.nextTalk = G.simT + 30 + Math.random() * 40;   // 1.9 — 잡담을 덜(18~48 → 30~70초)
+    if (!G.talkOn || ambientCount() >= 2) return;
     if (c.state === 'bar-wait' && c.sat < 50) say(c, '자리 언제 나요?', 2.4, true);
     else if (c.sat < 35) say(c, pick(['여기 별로네…', '😒', '서비스가 왜 이래']), 2.4, true);
     else if (c.sat > 85) say(c, pick(['여기 최고 👍', '😄', '또 와야지']), 2.4, true);
@@ -2971,7 +2973,10 @@ function simulate(dt) {
   tickSpills(dt);
   tickTalk();
   G.nextSpill -= dt;
-  if (G.nextSpill <= 0) { spawnSpill(); G.nextSpill = 45 + Math.random() * 30; }
+  if (G.nextSpill <= 0) {
+    if (G.tasks.length >= 4) G.nextSpill = 12;   // 1.9 — 할 일이 넷 이상 쌓였으면 잠깐 미룬다
+    else { spawnSpill(); G.nextSpill = 45 + Math.random() * 30; }
+  }
   if (G.chipIssueAt !== null && G.simT > G.chipIssueAt) {
     G.chipIssueAt = null;
     G.rep = clamp(G.rep - 2, 0, 100);
@@ -3106,7 +3111,7 @@ function renderTasks() {
   // 바뀐 항목만 넣고 뺀다 — 누르려던 버튼이 다시 그려지며 사라지지 않게
   var ids = {};
   G.tasks.forEach(function (k) { ids[k.id] = true; });
-  Array.prototype.slice.call(el.children).forEach(function (b) { if (!ids[b.getAttribute('data-task')]) b.remove(); });
+  Array.prototype.slice.call(el.children).forEach(function (b) { if (!b.classList.contains('callmore') && !ids[b.getAttribute('data-task')]) b.remove(); });
   G.tasks.forEach(function (k) {
     if (el.querySelector('[data-task="' + k.id + '"]')) return;
     var x = TASK_TXT[k.kind](k);
@@ -3121,7 +3126,23 @@ function renderTasks() {
     var b = el.querySelector('[data-task="' + k.id + '"] .bar i');
     if (b) b.style.width = Math.max(0, (1 - (G.simT - k.t0) / k.limit) * 100) + '%';
   });
+  // 1.9 「차분하게」 — 급한 순으로 셋만 보이고 나머지는 「+N건 더」
+  var sorted = G.tasks.slice().sort(function (a, b) { return ((TASK_PRI[a.kind] || 9) - (TASK_PRI[b.kind] || 9)) || (a.t0 - b.t0); });
+  sorted.forEach(function (k, i) {
+    var b = el.querySelector('[data-task="' + k.id + '"]');
+    if (!b) return;
+    b.style.order = i;
+    b.style.display = i < TASK_MAX ? '' : 'none';
+  });
+  var more = el.querySelector('.callmore'), extra = sorted.length - TASK_MAX;
+  if (extra > 0) {
+    if (!more) { more = document.createElement('div'); more.className = 'callmore'; el.appendChild(more); }
+    more.style.order = 99;
+    var txt = '+' + extra + '건 더 — 앞의 일을 끝내면 보인다';
+    if (more.textContent !== txt) more.textContent = txt;
+  } else if (more) more.remove();
 }
+var TASK_PRI = { call: 1, event: 2, announce: 3, balance: 4, spill: 5 }, TASK_MAX = 3;
 function doTask(id) {
   var k = G.tasks.filter(function (x) { return x.id === id; })[0];
   if (!k) return;
@@ -3178,6 +3199,7 @@ function renderOverlay() {
     var p = project(d.mesh.position.clone().setY(1.55));
     el.style.left = p.x + 'px'; el.style.top = p.y + 'px';
     var f = d.fatigue / 45;
+    el.style.display = f > 0.4 || d.fresh > G.simT || morale(d.staff) < 35 ? '' : 'none';   // 1.9 — 지쳤거나 사기가 낮을 때만 막대
     el.querySelector('span').textContent = d.name + (d.fresh > G.simT ? ' ⚡' : '') + (morale(d.staff) < 35 ? ' 😞' : '');
     var bar = el.querySelector('b');
     bar.style.width = Math.round(f * 100) + '%';
@@ -3294,12 +3316,14 @@ function watchTable(i) {
   if (G.modal) closeModal();
   if (WATCH.tid === null) WATCH.prev = { yaw: cam.yaw, pitch: cam.pitch, dist: cam.dist, target: cam.target.clone(), follow: cam.follow };
   WATCH.tid = i; WATCH.html = ''; cam.follow = false;
+  document.body.classList.add('watching');   // 1.9 — 보는 동안엔 판만: 할 일 카드 · 라벨 · 잡담을 숨기고 배지 하나
   cam.target.set(t.def.cx, 0, t.def.cz); cam.dist = 9; cam.pitch = 1.05;
   renderWatch(true);
 }
 function unwatch() {
   if (WATCH.tid === null) return;
   WATCH.tid = null; WATCH.html = '';
+  document.body.classList.remove('watching');
   var p = WATCH.prev;
   if (p) { cam.yaw = p.yaw; cam.pitch = p.pitch; cam.dist = p.dist; cam.target.copy(p.target); cam.follow = p.follow; }
   var host = $('#watch'); if (host) host.innerHTML = '';
@@ -3331,6 +3355,7 @@ function renderWatch(force) {
   var last = L ? '<div class="wlast">🏆 지난 핸드 <b>' + L.name + '</b>' + (L.hand ? ' · ' + L.hand : '') + (L.split ? ' (찹)' : '') + (L.low ? ' · 🌙 로우 ' + L.low : '') +
     (L.cards ? ' <span class="wcards">' + L.cards.map(cardHtml).join('') + '</span>' : '') + '</div>' : '<div class="wlast note">첫 핸드가 돌고 있다</div>';
   var h = '<div class="watch"><div class="whead"><b>📺 ' + t.name + (isMix(t) ? ' · PLO8' : '') + '</b><span>' + (d ? '딜러 ' + d.name : '딜러 없음') + ' · <em>' + streetOf(t) + '</em></span>' +
+    (G.tasks.length && !t.call ? '<button class="wtasks" data-wclose="1">할 일 ' + G.tasks.length + '</button>' : '') +
     '<button class="wclose" data-wclose="1" aria-label="플레이 보기 닫기">✕</button></div>' +
     '<div class="pboard wboard"><small>보드</small>' + board + '</div>' +
     '<div class="wseats">' + seats + '</div>' + last +
@@ -3945,7 +3970,8 @@ function prepScreen(tab) {
     '<div class="hero-r"><div class="stat"><small>자금</small><b>' + won(G.bank) + '</b></div>' +
     '<div class="stat"><small>평판 · ' + rankOf(G.rep) + '</small><b>' + Math.round(G.rep) + '</b></div></div></div>' +
     inboxBox() +
-    '<div class="goalchips"><span class="gl">🎯 오늘 목표 <small>하나에 +' + won(GOAL_REWARD) + '</small></span>' + G.goals.map(function (g) { return '<span class="gchip">' + goalText(g) + '</span>'; }).join('') + '</div>' +
+    /* 1.9 — 목표는 칩 셋 대신 한 줄 */
+    '<p class="goalline">🎯 <b>오늘 목표</b> ' + G.goals.map(function (g) { return goalText(g); }).join(' · ') + ' <small>(하나에 +' + won(GOAL_REWARD) + ')</small></p>' +
     '<details class="weekfold"' + (monday ? ' open' : '') + '><summary>📅 이번 주 <span>시즌 ' + Math.min(SEASON_WEEKS, info.week) + '/' + SEASON_WEEKS + ' · 난이도 ' + diffLv() + '/6' +
       (wch ? ' · 도전 ' + wDone + '/' + wch.list.length : '') + (G.rival && G.rival.wins + G.rival.losses ? ' · 🥊 ' + G.rival.wins + '승 ' + G.rival.losses + '패' : (info.week === 1 ? ' · 🥊 라이벌 등장' : '')) + '</span></summary>' +
       cal + rivalBox() + seasonBar() + diffBox() + weekBox() + '<p class="note">오늘 인건비 ' + won(wagesTotal()) + '원</p></details>' +
@@ -4597,7 +4623,7 @@ function seasonBar() {
 // ═══════════════════════════════════════════════════
 // 출시용 껍데기 — 설정 · 일시정지 · 도움말 · 기록 · 만든 사람
 // ═══════════════════════════════════════════════════
-var VERSION = '1.8';
+var VERSION = '1.9';
 var SET_KEY = 'pubsim.settings', REC_KEY = 'pubsim.records';
 var SETTINGS = { music: 0.7, sfx: 1, quality: 'auto', motion: 'auto', talk: true };
 var SET_OK = {   // 저장된 설정이 망가져 있으면 기본값을 쓴다

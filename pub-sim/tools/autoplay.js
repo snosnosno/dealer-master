@@ -119,7 +119,7 @@ const DAYS = +(process.argv[2] || 1), MODE = process.argv[3] || 'perfect', SHOT 
       else if (st.tasks && !st.walking) {
         // 아나운스 → 호출 → 밸런싱 → 청소 순
         const lazy = day === 1;
-        const id = await page.evaluate((lazy) => { const order = { announce: 0, call: 1, event: 2, balance: 3, spill: 4 }; const ts = window.__pub.tasks.filter(k => !lazy || k.kind === 'call').sort((a, b) => order[a.kind] - order[b.kind]); return ts.length ? ts[0].id : null; }, lazy);
+        const id = await page.evaluate((lazy) => { const order = { announce: 0, call: 1, event: 2, balance: 3, spill: 4 }; const shown = k => { const e = document.querySelector('[data-task="' + k.id + '"]'); return e && e.style.display !== 'none'; };   /* 1.9 — 보이는 카드(셋)만 누른다 */ const ts = window.__pub.tasks.filter(k => (!lazy || k.kind === 'call') && shown(k)).sort((a, b) => order[a.kind] - order[b.kind]); return ts.length ? ts[0].id : null; }, lazy);
         if (id === null) { await page.waitForTimeout(25); continue; }
         seen.taskClicks = (seen.taskClicks || 0) + 1;
         try { await page.locator(`[data-task="${id}"]`).click({ timeout: 5000 }); } catch (e) { seen.clickMiss = (seen.clickMiss || 0) + 1; }
