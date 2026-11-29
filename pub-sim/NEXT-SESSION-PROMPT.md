@@ -9,7 +9,7 @@
 1. **1.9 를 마무리하고 게시한다** — 코드는 커밋 · 푸시돼 있지만(`VERSION = '1.9'`) **아직 게시하지 않았다**(폰 링크는 1.8, Version 27).
    - 회귀 점검 17개는 통과했다. **`tools/watch.js` 하나가 실패** — 66줄 `document.querySelector('#watch [data-wcall]').click()` 이 null. 플레이 보기 중에 `G.__case(0)` 로 그 테이블에 호출을 만든 뒤 400ms 안에 「🚨 판정하러 가기」 버튼이 안 보였다.
    - 의심: 1.9 에서 넣은 것 — `renderWatch` 의 「할 일 N」 배지(`G.tasks.length && !t.call`) 근처, `body.watching` CSS, 또는 200ms 다시 그리기 간격. 그 테이블이 재편으로 닫혔을 가능성도(1.8 때도 한 번 그랬다). `node tools/watch.js` 로 다시 보고, 고칠 게 게임이면 고치고 테스트면 기다림을 늘린다
-   - 그다음 `node tools/autoplay.js 2 human`(오류 0 · 두 날 우승자) → 게시 → `DESIGN.md` §35 에 결과
+   - 이벤트 점검 · `autoplay.js 2 human` 은 지난 세션에 이미 통과(오류 0 · 두 날 우승자). **남은 건 watch.js 하나** → 고치면 게시 → `DESIGN.md` §35 에 결과
 2. **사용자에게 1.9 소감을 받는다** — 사용자는 「복잡하다」(1.7) → 「정신없다」(1.9)고 했다. **새 기능보다 차분함 · 깔끔함이 먼저**. 질문은 `DESIGN.md` §35 끝.
    - 「새로운것들」이면 §30 기획안의 남은 후보(E 2층 확장 · G 손님 사연)에서 `AskUserQuestion` 으로 고르게 한다. 단, 화면에 한 번에 보이는 것을 늘리지 않는 방식으로
 3. **ECC** 로 진행한다 — `.claude/` 에 설치(사용법 `.claude/ECC-사용법.md`).
